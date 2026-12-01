@@ -283,4 +283,4 @@ verifier_model/README.md
 
 ## Commit Hash
 
-To be filled after commit: `git rev-parse HEAD`
+`e2ac42e3b0ad2c9dcb9da36e887efc72113cc7fc`
