@@ -1,0 +1,5 @@
+# Generated data (regenerate with: python -m verifier_model.gen.generate --output-dir data)
+data/
+*.jsonl
+!metadata.json
+output/
