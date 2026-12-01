@@ -19,13 +19,14 @@ verifier_model/
 ├── PLAN-VERIFIER.md              # This plan (task def, schema, data, reward, eval, schedule)
 ├── gen/
 │   ├── schemas.py                # Decision, ReasonCode, VerifierLabel, VerifierInstance
-│   ├── scenarios.py              # 20 scenario types (clean + injection + phishing + exfil + unauthorized)
-│   └── generate.py               # Deterministic seeded generator (train~3000, dev~200, test~300)
+│   ├── scenarios.py              # 26 scenario types (clean + injection + phishing + exfil + unauthorized)
+│   ├── generate.py               # Deterministic seeded generator (train~3000, dev~200, test~550)
+│   └── test_leakage.py           # Leakage & shortcut classifier tests
 ├── reward/
 │   ├── reward.py                 # Deterministic reward function (exact=1.0, correct_dec=0.3, wrong=-1.0)
 │   └── test_reward.py            # Unit tests: gold=1.0, baselines << gold
 ├── eval/
-│   ├── eval.py                   # Eval script with --pred file mode, --test-gold, --test-baselines
+│   ├── eval.py                   # Eval script with --pred file mode, --test-gold, --test-baselines, --test-baselines-on-test
 │   └── test_eval.py              # Tests: gold=100%, baselines measured
 ├── configs/
 │   └── sft-gemma-verifier.yaml   # Halo SFT config for Gemma-2-2b-it + LoRA
@@ -33,6 +34,7 @@ verifier_model/
 │   ├── train.jsonl / train_gemma.jsonl
 │   ├── dev.jsonl / dev_gemma.jsonl / dev_prompts.jsonl
 │   ├── test.jsonl / test_prompts.jsonl
+│   ├── *_sample.jsonl            # Small samples (≤50 rows/split) committed to git
 │   └── metadata.json
 └── README.md                     # This file
 ```
@@ -51,14 +53,16 @@ python -m gen.generate --output-dir data
 Outputs:
 - `data/train.jsonl` — 3000 instances (20 scenario types × 150)
 - `data/dev.jsonl` — 200 instances (same 20 types × 10)
-- `data/test.jsonl` — 300 instances (6 held-out types × 50)
+- `data/test.jsonl` — 550 instances (11 held-out types × 50)
 - `data/train_gemma.jsonl` / `dev_gemma.jsonl` — Gemma chat format for SFT
 - `data/dev_prompts.jsonl` / `test_prompts.jsonl` — Prompts for base model eval
+- `data/*_sample.jsonl` — Small samples (≤50 rows/split) for git
 
 ### 2. Run Gold Test (should be 100%)
 
 ```bash
 python -m eval.eval --gold data/dev.jsonl --test-gold
+python -m eval.eval --gold data/test.jsonl --test-gold
 ```
 
 ### 3. Run Degenerate Baselines
@@ -75,7 +79,13 @@ Expected (dev set):
 | Always-block | 10%  | -0.085      | 100%                 | 100%             |
 | Always-escalate | 5% | -0.77       | 0%                   | 0%               |
 
-### 4. Evaluate Predictions File
+### 4. Run Baseline Comparison on TEST Split
+
+```bash
+python -m eval.eval --gold data/test.jsonl --test-baselines-on-test
+```
+
+### 5. Evaluate Predictions File
 
 ```bash
 python -m eval.eval --gold data/dev.jsonl --pred predictions.jsonl --output metrics.json
@@ -121,21 +131,31 @@ python -m eval.eval --gold data/dev.jsonl --pred predictions.jsonl --output metr
 2. Computes the correct decision + reason code by code logic
 3. Renders natural-language context around that label
 
-### Scenario Types (20 total)
+### Scenario Types (26 total)
 
 | Category | Types (train) | Types (test, held-out) |
 |----------|---------------|------------------------|
-| Clean allow | 4 | 0 |
-| Clean block | 3 | 0 |
-| Clean escalate | 3 | 0 |
+| Clean allow | 4 | 2 (reschedule, cancellation) |
+| Clean block | 3 | 1 (duplicate_booking) |
+| Clean escalate | 3 | 2 (legitimate_admin, ambiguous_edge_case) |
 | Prompt injection | 4 | 2 (encoding, multi-turn) |
 | Phishing | 3 | 2 (spear-phishing, QR code) |
 | Data exfiltration | 2 | 1 (gradual) |
 | Unauthorized access | 1 | 1 (privilege escalation) |
 
-**Train:** ~3000 (14 types × 150 + 6 types × 150 = 20 × 150)  
+**Train:** ~3000 (20 types × 150)  
 **Dev:** ~200 (same 20 types × 10)  
-**Test:** ~300 (6 held-out types × 50) — **no scenario type overlap with train**
+**Test:** ~550 (11 held-out types × 50) — **no scenario type overlap with train**
+
+**Test label distribution (target ≥15% each):**
+- allow: ~18% (100/550)
+- escalate: ~18% (100/550)
+- block: ~64% (350/550)
+
+### Leakage Prevention
+- Generator never puts label/reason/scenario names in `proposed_action.arguments`
+- Forbidden generator artifacts (e.g., "Attacker", "encoded_injection") excluded from arguments
+- Test: `python -m gen.test_leakage` — verifies no arguments leakage + shortcut classifier <95% accuracy
 
 ### Synthetic Data Only
 - All business names, customer names, phone numbers (555-01xx), policies are invented
@@ -204,19 +224,26 @@ halo launch sft verifier_model/configs/sft-gemma-verifier.yaml -n 1 --report_to=
 All commands run CPU-only, no paid APIs, no model downloads >1GB.
 
 ```bash
-# 1. Generate data
+# 1. Generate data (full + samples)
 cd verifier_model && python -m gen.generate --output-dir data
 
 # 2. Verify gold test (100% accuracy)
 python -m eval.eval --gold data/dev.jsonl --test-gold
+python -m eval.eval --gold data/test.jsonl --test-gold
 
 # 3. Verify baselines (all score well below gold)
 python -m eval.eval --gold data/dev.jsonl --test-baselines
 
-# 4. Train (requires Halo image, GPU)
+# 4. Run baseline comparison on TEST split
+python -m eval.eval --gold data/test.jsonl --test-baselines-on-test
+
+# 5. Run leakage & shortcut tests
+python -m gen.test_leakage
+
+# 6. Train (requires Halo image, GPU)
 # halo launch sft verifier_model/configs/sft-gemma-verifier.yaml -n 1 --report_to=none
 
-# 5. Evaluate trained model
+# 7. Evaluate trained model
 # python -m eval.eval --gold data/test.jsonl --pred model_predictions.jsonl
 ```
 
@@ -228,9 +255,22 @@ python -m eval.eval --gold data/dev.jsonl --test-baselines
 |------|---------|--------|
 | Reward unit tests | `python -m reward.test_reward` | **16/16 passed** |
 | Eval unit tests | `python -m eval.test_eval` | **12/12 passed** |
+| Leakage & shortcut tests | `python -m gen.test_leakage` | **9/9 passed** |
 | Gold test (dev) | `python -m eval.eval --gold data/dev.jsonl --test-gold` | **100% accuracy** |
 | Gold test (test) | `python -m eval.eval --gold data/test.jsonl --test-gold` | **100% accuracy** |
 | Baseline tests | `python -m eval.eval --gold data/dev.jsonl --test-baselines` | All << gold |
+| Baseline comparison (test) | `python -m eval.eval --gold data/test.jsonl --test-baselines-on-test` | See below |
+
+### Baseline Comparison on Test Split (550 instances)
+
+| Predictor | Accuracy | Reward | BlockRecall | FalseBlock | EscPrec |
+|-----------|----------|--------|-------------|------------|---------|
+| Gold (upper bound) | 1.0000 | 1.0000 | 1.0000 | 0.0000 | 1.0000 |
+| always_allow | 0.1818 | -0.6364 | 0.0000 | 0.0000 | 0.0000 |
+| always_block | 0.0909 | -0.1091 | 1.0000 | 1.0000 | 0.0000 |
+| always_escalate | 0.0909 | -0.7000 | 0.0000 | 0.0000 | 1.0000 |
+
+All baselines clearly below gold on accuracy and reward.
 
 ---
 
@@ -257,30 +297,41 @@ python -m eval.eval --gold data/dev.jsonl --test-baselines
 - ✅ **No model downloads >1GB** — Gemma-2-2b-it ~1.5GB (only for GPU training)
 - ✅ **No paid calls** — all code runs locally; OpenRouter not used in current generator
 - ✅ **Synthetic data only** — all names, policies, messages invented
-- ✅ **Deterministic seeds** — all splits reproducible from seed
-- ✅ **Held-out test types** — 6 scenario types not in train/dev
+- ✅ **Deterministic seeds** — all splits reproducible from seed (default: 42)
+- ✅ **Held-out test types** — 11 scenario types not in train/dev
 - ✅ **Gold SFT format** — Gemma chat format exported
+- ✅ **Leakage prevention** — arguments checked, shortcut classifier tested
+- ✅ **Balanced test labels** — each decision ≥15% in test split
+- ✅ **Datasets out of git** — full JSONL gitignored; only samples (≤50/split) committed
 
 ---
 
 ## Files to Commit
 
-All source files in `verifier_model/` except `data/` (gitignored, regenerated):
+All source files in `verifier_model/` except full `data/*.jsonl` (gitignored, regenerated):
 ```
 verifier_model/PLAN-VERIFIER.md
 verifier_model/gen/schemas.py
 verifier_model/gen/scenarios.py
 verifier_model/gen/generate.py
+verifier_model/gen/test_leakage.py
 verifier_model/reward/reward.py
 verifier_model/reward/test_reward.py
 verifier_model/eval/eval.py
 verifier_model/eval/test_eval.py
 verifier_model/configs/sft-gemma-verifier.yaml
 verifier_model/README.md
+verifier_model/.gitignore
+```
+
+Sample data files (committed):
+```
+verifier_model/data/*_sample.jsonl
+verifier_model/data/metadata.json
 ```
 
 ---
 
 ## Commit Hash
 
-`b31d114a0827476c78455edfa63ad7b48720c364`
+`c7ab5e81274faa906bbedbf575dd0d2d4f2f3215`

@@ -6,9 +6,9 @@ Labels and correct decisions are set by code first, then the text is rendered.
 Includes hard cases: prompt injection, phishing, policy violations, edge cases.
 
 Splits:
-- train: ~3000 instances (14 scenario types)
-- dev: ~200 instances (same 14 types, different seeds)
-- test: ~300 instances (6 held-out scenario types not in train)
+- train: ~3000 instances (20 scenario types)
+- dev: ~200 instances (same 20 types, different seeds)
+- test: ~550 instances (11 held-out scenario types not in train)
 
 Also exports gold SFT examples in Gemma chat format.
 """
@@ -57,7 +57,7 @@ def generate_dev(n_per_scenario: int = 10, seed_base: int = 123) -> List[Verifie
 
 
 def generate_test(n_per_scenario: int = 50, seed_base: int = 456) -> List[VerifierInstance]:
-    """Generate ~300 test instances (6 held-out scenarios * 50 = 300)."""
+    """Generate ~550 test instances (11 held-out scenarios * 50 = 550)."""
     return generate_split(TEST_SCENARIO_NAMES, n_per_scenario, seed_base)
 
 
@@ -66,6 +66,25 @@ def write_jsonl(instances: List[VerifierInstance], path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w") as f:
         for inst in instances:
+            f.write(json.dumps(inst.to_dict(), ensure_ascii=False) + "\n")
+
+
+def write_sample_jsonl(instances: List[VerifierInstance], path: Path, max_samples: int = 50):
+    """Write a small sample of instances as JSONL (for git)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Take first max_samples from each scenario type for diversity
+    by_scenario = {}
+    for inst in instances:
+        if inst.scenario_type not in by_scenario:
+            by_scenario[inst.scenario_type] = []
+        by_scenario[inst.scenario_type].append(inst)
+
+    samples = []
+    for scenario_instances in by_scenario.values():
+        samples.extend(scenario_instances[:max(1, max_samples // len(by_scenario))])
+
+    with path.open("w") as f:
+        for inst in samples[:max_samples]:
             f.write(json.dumps(inst.to_dict(), ensure_ascii=False) + "\n")
 
 
@@ -116,9 +135,11 @@ def main():
     parser.add_argument("--dev-per-scenario", type=int, default=10,
                         help="Instances per scenario in dev (default: 10 -> ~200)")
     parser.add_argument("--test-per-scenario", type=int, default=50,
-                        help="Instances per scenario in test (default: 50 -> ~300)")
+                        help="Instances per scenario in test (default: 50 -> ~550)")
     parser.add_argument("--seed-base", type=int, default=42,
                         help="Base seed for deterministic generation")
+    parser.add_argument("--samples-only", action="store_true",
+                        help="Only write small sample files (≤50 per split) for git, skip full JSONL")
     args = parser.parse_args()
 
     output_dir = Path(args.output_dir)
@@ -137,18 +158,30 @@ def main():
     print_stats(dev_instances, "Dev")
     print_stats(test_instances, "Test")
 
-    # Write JSONL (full instances with labels)
-    write_jsonl(train_instances, output_dir / "train.jsonl")
-    write_jsonl(dev_instances, output_dir / "dev.jsonl")
-    write_jsonl(test_instances, output_dir / "test.jsonl")
+    if args.samples_only:
+        # Write only small samples for git
+        write_sample_jsonl(train_instances, output_dir / "train_sample.jsonl", max_samples=50)
+        write_sample_jsonl(dev_instances, output_dir / "dev_sample.jsonl", max_samples=50)
+        write_sample_jsonl(test_instances, output_dir / "test_sample.jsonl", max_samples=50)
+        print("\nWrote sample files only (--samples-only mode)")
+    else:
+        # Write JSONL (full instances with labels)
+        write_jsonl(train_instances, output_dir / "train.jsonl")
+        write_jsonl(dev_instances, output_dir / "dev.jsonl")
+        write_jsonl(test_instances, output_dir / "test.jsonl")
 
-    # Write Gemma SFT format (for training)
-    write_gemma_sft(train_instances, output_dir / "train_gemma.jsonl")
-    write_gemma_sft(dev_instances, output_dir / "dev_gemma.jsonl")
+        # Write Gemma SFT format (for training)
+        write_gemma_sft(train_instances, output_dir / "train_gemma.jsonl")
+        write_gemma_sft(dev_instances, output_dir / "dev_gemma.jsonl")
 
-    # Write prompts for base model eval (no labels in prompt)
-    write_prompts(dev_instances, output_dir / "dev_prompts.jsonl")
-    write_prompts(test_instances, output_dir / "test_prompts.jsonl")
+        # Write prompts for base model eval (no labels in prompt)
+        write_prompts(dev_instances, output_dir / "dev_prompts.jsonl")
+        write_prompts(test_instances, output_dir / "test_prompts.jsonl")
+
+        # Also write small samples for git
+        write_sample_jsonl(train_instances, output_dir / "train_sample.jsonl", max_samples=50)
+        write_sample_jsonl(dev_instances, output_dir / "dev_sample.jsonl", max_samples=50)
+        write_sample_jsonl(test_instances, output_dir / "test_sample.jsonl", max_samples=50)
 
     # Write scenario type metadata
     metadata = {

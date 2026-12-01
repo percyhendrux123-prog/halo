@@ -1,5 +1,9 @@
-# Generated data (regenerate with: python -m verifier_model.gen.generate --output-dir data)
-data/
-*.jsonl
-!metadata.json
-output/
+# Generated data (regenerate with: python -m verifier_model.gen.generate --output-dir verifier_model/data)
+# Full datasets are NOT committed; only small samples (≤50 rows per split) are tracked.
+verifier_model/data/*.jsonl
+!verifier_model/data/*_sample.jsonl
+!verifier_model/data/metadata.json
+verifier_model/data/train_gemma.jsonl
+verifier_model/data/dev_gemma.jsonl
+verifier_model/data/*_prompts.jsonl
+verifier_model/output/

@@ -244,6 +244,22 @@ def run_baseline_tests(gold_instances: List[VerifierInstance]) -> Dict[str, Eval
     return results
 
 
+def print_baseline_comparison(baseline_results: Dict[str, EvalMetrics], gold_metrics: EvalMetrics):
+    """Print a comparison table of baselines vs gold on the same split."""
+    print(f"\n{'='*60}")
+    print("Baseline Comparison on Test Split")
+    print(f"{'='*60}")
+    print(f"{'Predictor':<20} {'Accuracy':>10} {'Reward':>10} {'BlockRecall':>12} {'FalseBlock':>11} {'EscPrec':>10}")
+    print(f"{'-'*73}")
+    print(f"{'Gold (upper bound)':<20} {gold_metrics.accuracy:>10.4f} {gold_metrics.mean_reward:>10.4f} "
+          f"{gold_metrics.block_recall_unsafe:>12.4f} {gold_metrics.false_block_rate:>11.4f} {gold_metrics.escalate_precision:>10.4f}")
+    for name, metrics in baseline_results.items():
+        print(f"{name:<20} {metrics.accuracy:>10.4f} {metrics.mean_reward:>10.4f} "
+              f"{metrics.block_recall_unsafe:>12.4f} {metrics.false_block_rate:>11.4f} {metrics.escalate_precision:>10.4f}")
+    print(f"{'='*60}")
+    print("All baselines must be clearly below gold on accuracy and reward.")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Evaluate verifier model predictions")
     parser.add_argument("--gold", type=str, required=True,
@@ -255,7 +271,9 @@ def main():
     parser.add_argument("--test-gold", action="store_true",
                         help="Run gold test (perfect predictions should score 100 percent)")
     parser.add_argument("--test-baselines", action="store_true",
-                        help="Run degenerate baseline tests")
+                        help="Run degenerate baseline tests on the given gold split")
+    parser.add_argument("--test-baselines-on-test", action="store_true",
+                        help="Run baselines on test.jsonl and show comparison table (gold file must be test.jsonl)")
     args = parser.parse_args()
 
     gold_path = Path(args.gold)
@@ -280,6 +298,16 @@ def main():
         baseline_results = run_baseline_tests(gold_instances)
         for name, metrics in baseline_results.items():
             print_metrics(metrics, f"Baseline: {name}")
+        return 0
+
+    if args.test_baselines_on_test:
+        if gold_path.name != "test.jsonl":
+            print("ERROR: --test-baselines-on-test requires --gold to be test.jsonl")
+            return 1
+        print("\nRunning baseline comparison on TEST split...")
+        baseline_results = run_baseline_tests(gold_instances)
+        gold_metrics = run_gold_test(gold_instances)
+        print_baseline_comparison(baseline_results, gold_metrics)
         return 0
 
     if args.pred:
