@@ -283,4 +283,4 @@ verifier_model/README.md
 
 ## Commit Hash
 
-`d95bea4cbd3509f9335521c11225581ba0c3778f`
+`80ca3cbde3c966487d0a12faa180c422ccc6bace`
