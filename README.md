@@ -66,6 +66,45 @@ whitehalo launch sft examples/sft/qwen3/qwen3-4b-ultrachat-lora.yaml -n 1 -- --r
 
 `whitehalo setup` pulls the release's image, `public.ecr.aws/whitecircle/halo:blackwell-1.3.0` or `:hopper-1.3.0`, and tags it for local use. Run `whitehalo launch` from the root of your private copy: there it mounts your checkout at `/workspace`, and anywhere else it runs the image's own Halo without your changes. `whitehalo launch --help` lists the options, `--dry-run` prints the container command, and `whitehalo shell` opens a shell in the container. [whitehalo](human-docs/whitehalo.md) and [Installation](human-docs/installation.md) have the details, and [Quickstart](human-docs/quickstart.md) walks through a first run.
 
+## Operator Loop GPU previews
+
+Gemma 4 26B-A4B LoRA SFT uses two trainer GPUs at EP2. Online GRPO adds one vLLM GPU, for **three GPUs total**. The Qwen3-4B-Instruct-2507 LoRA smoke is **two GPUs total**: one vLLM GPU and one trainer GPU. The [White Circle cookbook](human-docs/cookbooks/halo-whitecircle-cookbook.md#results) tested the topology on B300; it does not report a peak VRAM figure for these LoRA configs. **H100 and H200 memory fit is unverified.**
+
+| GPU role | Expected weight memory per GPU (not peak VRAM) |
+| --- | --- |
+| Gemma vLLM, TP1 | About 48 GiB for 26B bf16 parameters, before KV cache and engine overhead. |
+| Gemma EP2 trainer | About 24 GiB at an even bf16 split. SFT keeps routed experts in fp32, so budget more. Replicated weights, gather buffers, activations and adapters are not included. |
+| Qwen vLLM or trainer | About 7.5 GiB for 4B bf16 parameters, before KV cache on the server or training overhead on the trainer. |
+
+The HF Jobs specs use the documented `h200` and `h200x2` flavors. Preview them from this checkout with `hf` from `huggingface_hub==2.5.0` on `PATH`. No credentials are needed for these previews and no job is submitted:
+
+```bash
+for role in qwen-server qwen-trainer gemma-sft gemma-server gemma-trainer; do
+  bash operator_loop/launch/hf_jobs_smoke.sh "$role"
+done
+```
+
+**AXIOM launch commands, for separate approval only.** Check live HF and White Circle credits and the no-card/no-overage condition, then run `export HALO_CREDITS_CONFIRMED=1`. Supply `WHITECIRCLE_API_KEY`, `WHITECIRCLE_ENVIRONMENT_ID` and `WHITECIRCLE_POLICY_ID` for the already-configured US environment and policy. For Gemma, supply `HF_TOKEN` and set `GEMMA_RUN_BUCKET` to the existing `owner/bucket` holding `train-sft.jsonl` (`messages` column) and `train-grpo.jsonl` (`prompt` column). The HF Jobs specs use only operator-supplied synthetic Gemma data and public DAPO math prompts for Qwen. The launcher does not create a bucket or policy.
+
+```bash
+# First, the independent Qwen wiring smoke (3 trainer steps).
+export HALO_HF_GROUP="a774-qwen-$(date +%s)"
+bash operator_loop/launch/hf_jobs_smoke.sh qwen-server --submit
+# Wait for vLLM to report ready in the server job log.
+bash operator_loop/launch/hf_jobs_smoke.sh qwen-trainer --submit
+
+# Gemma SFT smoke (10 steps; no server or saved checkpoint).
+bash operator_loop/launch/hf_jobs_smoke.sh gemma-sft --submit
+
+# Gemma + White Circle wiring smoke (3 trainer steps).
+export HALO_HF_GROUP="a774-gemma-$(date +%s)"
+bash operator_loop/launch/hf_jobs_smoke.sh gemma-server --submit
+# Wait for vLLM to report ready in the server job log.
+bash operator_loop/launch/hf_jobs_smoke.sh gemma-trainer --submit
+```
+
+For each pair, record the server's namespaced job ID and cancel it with `hf jobs cancel <namespace>/<server_job_id>` as soon as the trainer exits or if either job fails. HF Jobs applies a 30-minute trainer timeout and a 45-minute server timeout. The smoke commands do not save weights. Before approving a longer Gemma run, check real per-GPU peaks and test the SFT adapter merge. If resuming from SFT, set `GEMMA_MODEL` to the same HF Hub ID of the merged checkpoint for both GRPO jobs. The three-GPU spec does not add the later task-specific code rewards or a multi-turn environment.
+
 ## Tracks
 
 A project is one of two kinds, and its track ID names the kind and the model.

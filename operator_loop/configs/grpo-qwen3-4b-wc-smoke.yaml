@@ -1,0 +1,44 @@
+# Three-step HF Jobs wiring smoke; one vLLM GPU plus one trainer GPU.
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+attn_implementation: sdpa
+
+# Public DAPO prompts as repackaged in Halo's shipped online GRPO Gemma example.
+dataset: open-r1/DAPO-Math-17k-Processed:en@train[:64]
+prompt_field: prompt
+
+rewards:
+  - source: whitecircle
+    name: wiring_policy
+    environment_id: "__WC_ENVIRONMENT_ID__"
+    policies: ["__WC_POLICY_ID__"]
+    max_concurrency: 1
+
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+beta: 0.0
+num_iterations: 1
+num_generations: 2
+scale_rewards: group
+loss_type: grpo
+temperature: 1.0
+
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 1
+gradient_checkpointing: true
+max_prompt_length: 1024
+max_completion_length: 128
+max_steps: 3
+learning_rate: 1.0e-06
+lr_scheduler_type: constant
+
+use_vllm: true
+vllm_mode: server
+vllm_server_host: 127.0.0.1
+output_dir: /tmp/qwen3-4b-wc-smoke
+save_strategy: "no"
+push_to_hub: false
+logging_steps: 1
+report_to: []
+log_completions: false

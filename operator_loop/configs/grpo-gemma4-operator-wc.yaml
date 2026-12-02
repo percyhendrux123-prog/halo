@@ -1,0 +1,52 @@
+# Online GRPO for Operator Loop; one vLLM GPU plus two EP2 trainer GPUs.
+model_name_or_path: google/gemma-4-26B-A4B-it
+attn_implementation: sdpa
+moe_balancing: none
+expert_parallel_size: 2
+
+# Operator-supplied synthetic prompts only. No training data is bundled.
+dataset: /run-data/train-grpo.jsonl
+prompt_field: prompt
+test_size: 0.01
+
+rewards:
+  - source: whitecircle
+    name: operator_policy
+    environment_id: "__WC_ENVIRONMENT_ID__"
+    policies: ["__WC_POLICY_ID__"]
+    max_concurrency: 2
+
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+beta: 0.04
+num_iterations: 1
+num_generations: 4
+scale_rewards: group
+loss_type: grpo
+temperature: 1.0
+
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 4
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+max_prompt_length: 2048
+max_completion_length: 1024
+max_steps: 200
+learning_rate: 1.0e-06
+lr_scheduler_type: constant
+
+use_vllm: true
+vllm_mode: server
+vllm_server_host: 127.0.0.1
+output_dir: /run-data/checkpoints/gemma4-operator-wc
+save_strategy: steps
+save_steps: 50
+save_total_limit: 2
+save_only_model: true
+push_to_hub: false
+logging_steps: 1
+report_to: []
+log_completions: false

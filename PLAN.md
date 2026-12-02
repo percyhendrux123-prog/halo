@@ -108,35 +108,13 @@ Budget guardrails: every run starts with `--dry-run`, then a tiny smoke run, the
 
 ### Dec 2 Dry Run — exact commands, costs, stop conditions
 
-**Model decision (recorded here):** **Gemma 4 26B-A4B (MoE) with LoRA**.
-Reason: Halo 1.3.0 only supports `gemma4` / `gemma4_text` model types, which map to `google/gemma-4-26B-A4B-it` (MoE, ~4B active params). The `text_only_model` path is explicitly refused for `gemma4` (no dense text-only sibling exists in transformers' CausalLM mapping). Dense Gemma 4 E2B/E4B are not loadable through Halo's model loader. A652's MLX run used a different stack; it does not transfer to Halo. We proceed with 26B-A4B LoRA (EP=8, fp32_experts).
+**Model decision:** **Gemma 4 26B-A4B (MoE) with LoRA** for `ft-gemma` plus `white-circle`. Dense Gemma 4 E2B/E4B are not loadable through Halo's model loader. A652's MLX run used a different stack; it does not transfer to Halo. SFT uses two trainers at EP2; White Circle GRPO uses those two trainers plus one vLLM GPU.
 
 **Pre-flight (local, $0):**
 1. `cd haloopen-work && .venv-whitehalo-312/bin/whitehalo doctor` → saved to `whitehalo_doctor_output.json`. Result: no CUDA, Docker CLI ok, daemon not running (expected on Mac mini). CPU/MPS only.
 2. Verify Halo repo at `base_commit` has Gemma 4 EP example: `examples/sft/gemma4/gemma4-26b-a4b-ultrachat-ep.yaml` ✓
 
-**Smoke run on HF Jobs (if HF coupon live, else skip):**
-```bash
-export HF_TOKEN=<token>
-export HF_NAMESPACE=percyhendrux123-prog
-bash operator_loop/launch/hf_jobs_smoke.sh
-```
-- Config: `operator_loop/configs/sft-gemma4-operator.yaml` (EP=8, LoRA r=16, max_length=8192, 10 steps)
-- Overrides: `--max_steps=10 --report_to=none --save_steps=5 --eval_steps=5`
-- GPU: H100 x8 (EP=8), ~10 min wall time
-- Expected cost: **$0 cash, but it burns HF credits**: 8x H100 plus a 26B weight download realistically runs 20-40 min, an estimated $15-30 of the 150 credits (estimate, unverified). AXIOM note: before launch, confirm the HF account has no card that bills past credits, and record the credit balance before and after.
-- Stop condition: max_steps=10 reached, or any error → do not proceed to full run without eval
-
-**Smoke run on Baseten (if account approved, else skip):**
-```bash
-export BASETEN_API_KEY=<key>
-export HF_TOKEN=<token>
-bash operator_loop/launch/baseten_smoke.sh
-```
-- Same config/overrides as HF Jobs
-- GPU: H100 x8, ~15 min wall time (container cold start)
-- Expected cost: **$0 cash, burns Baseten credit** (amount unknown until approval). AXIOM note: confirm no card on the Baseten account and that a spend limit is set at the credit amount before launch.
-- Stop condition: deployment succeeds and 10 steps log, or any error → do not proceed
+**Smoke runs on HF Jobs:** See [GPU previews and launch commands](README.md#operator-loop-gpu-previews). Preview before approval. Run Qwen first to check HF Jobs, Halo and White Circle wiring, then check Gemma SFT and Gemma GRPO independently. Record credit balances before and after any approved job. A Baseten model deployment is not a verified Halo training target and its old launcher refuses to deploy.
 
 **Nebius synthetic data generation (if HF/Baseten not live):**
 ```bash
@@ -159,8 +137,8 @@ python -m eval.run --model mlx-community/gemma-4-2b-it-4bit --split dev
 - Stop condition: N/A (local only)
 
 **Decision gate after dry run:**
-- If HF Jobs or Baseten smoke run passes (10 steps, loss decreasing, no OOM): proceed to Dec 3 data gen + SFT on that platform.
-- If neither GPU credit is live: generate data on Nebius/OpenRouter, run base eval on Mac mini MLX, wait for GPU credit.
+- If the HF Jobs smokes complete without OOM or unscored White Circle completions, review logs and memory peaks before approving longer runs.
+- If HF GPU credit is not live, do not launch.
 - Record platform, duration, and any issues in "Platforms used" log.
 
 ## 10. Submission checklist
