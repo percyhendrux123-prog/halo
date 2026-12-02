@@ -76,15 +76,22 @@ Gemma 4 26B-A4B LoRA SFT uses two trainer GPUs at EP2. Online GRPO adds one vLLM
 | Gemma EP2 trainer | About 24 GiB at an even bf16 split. SFT keeps routed experts in fp32, so budget more. Replicated weights, gather buffers, activations and adapters are not included. |
 | Qwen vLLM or trainer | About 7.5 GiB for 4B bf16 parameters, before KV cache on the server or training overhead on the trainer. |
 
-The HF Jobs specs use the documented `h200` and `h200x2` flavors. Preview them from this checkout with `hf` from `huggingface_hub==2.5.0` on `PATH`. No credentials are needed for these previews and no job is submitted:
+The HF Jobs specs use the documented `h200` and `h200x2` flavors. Run these previews from the checkout root with `uv` and Bash. They need no credentials and submit no jobs.
 
 ```bash
 for role in qwen-server qwen-trainer gemma-sft gemma-server gemma-trainer; do
-  bash operator_loop/launch/hf_jobs_smoke.sh "$role"
+  uv run --no-project --with huggingface_hub==2.5.0 bash operator_loop/launch/hf_jobs_smoke.sh "$role"
 done
 ```
 
-**AXIOM launch commands, for separate approval only.** Check live HF and White Circle credits and the no-card/no-overage condition, then run `export HALO_CREDITS_CONFIRMED=1`. Supply `WHITECIRCLE_API_KEY`, `WHITECIRCLE_ENVIRONMENT_ID` and `WHITECIRCLE_POLICY_ID` for the already-configured US environment and policy. For Gemma, supply `HF_TOKEN` and set `GEMMA_RUN_BUCKET` to the existing `owner/bucket` holding `train-sft.jsonl` (`messages` column) and `train-grpo.jsonl` (`prompt` column). The HF Jobs specs use only operator-supplied synthetic Gemma data and public DAPO math prompts for Qwen. The launcher does not create a bucket or policy.
+The CPU-only launcher tests also need `ruamel.yaml` to read the YAML passed to the trainer:
+
+```bash
+uv run --no-project --with huggingface_hub==2.5.0 --with ruamel.yaml==0.19.1 \
+  python -m unittest -v operator_loop.test_launch_specs
+```
+
+**AXIOM launch commands, for separate approval only.** Put `hf` from `huggingface_hub==2.5.0` on `PATH`. Check live HF and White Circle credits and the no-card/no-overage condition, then run `export HALO_CREDITS_CONFIRMED=1`. Supply `WHITECIRCLE_API_KEY`, `WHITECIRCLE_ENVIRONMENT_ID` and `WHITECIRCLE_POLICY_ID` for the already-configured US environment and policy. For Gemma, supply `HF_TOKEN` and set `GEMMA_RUN_BUCKET` to the existing `owner/bucket` holding `train-sft.jsonl` (`messages` column) and `train-grpo.jsonl` (`prompt` column). The HF Jobs specs use only operator-supplied synthetic Gemma data and public DAPO math prompts for Qwen. The launcher does not create a bucket or policy.
 
 ```bash
 # First, the independent Qwen wiring smoke (3 trainer steps).

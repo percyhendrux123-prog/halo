@@ -68,13 +68,14 @@ if [[ $role == *-server ]]; then
         flags+=(--moe-backend triton)
         max_len=8192
     fi
-    hf_jobs "${mode[@]}" "${options[@]}" --flavor "$flavor" \
+    # Bash 3.2 with nounset reports empty arrays as unbound.
+    hf_jobs ${mode[@]+"${mode[@]}"} ${options[@]+"${options[@]}"} --flavor "$flavor" \
         --network-alias vllm --env VLLM_SERVER_DEV_MODE=1 \
         public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0 -- \
         vllm serve "$model" --port 8000 --dtype auto --tensor-parallel-size 1 \
         --max-model-len "$max_len" --gpu-memory-utilization 0.85 \
         --weight-transfer-config '{"backend":"nccl"}' --return-tokens-as-token-ids \
-        --logprobs-mode processed_logprobs --enable-prefix-caching "${flags[@]}"
+        --logprobs-mode processed_logprobs --enable-prefix-caching ${flags[@]+"${flags[@]}"}
     exit
 fi
 
@@ -115,7 +116,7 @@ if [[ $method == grpo/online && ${mode[0]} == --detach ]]; then
 fi
 
 # Pass the YAML as one command argument; hf parses --env values as line-based dotenv.
-hf_jobs "${mode[@]}" "${options[@]}" --flavor "$flavor" \
+hf_jobs ${mode[@]+"${mode[@]}"} ${options[@]+"${options[@]}"} --flavor "$flavor" \
     public.ecr.aws/whitecircle/halo:hopper-1.3.0 -- bash -c '
         set -euo pipefail
         config="$(mktemp -d)/job.yaml"
@@ -126,4 +127,4 @@ hf_jobs "${mode[@]}" "${options[@]}" --flavor "$flavor" \
             set -- "$@" "--vllm_server_host=${HF_NETWORK_GROUP_PREFIX:?}vllm" --vllm_server_port=8000
         fi
         exec halo launch "$method" "$config" -n "$ranks" -- "--model_name_or_path=$model" "$@"
-    ' halo-job "$method" "$ranks" "$model" "$config_yaml" "${run_args[@]}"
+    ' halo-job "$method" "$ranks" "$model" "$config_yaml" ${run_args[@]+"${run_args[@]}"}

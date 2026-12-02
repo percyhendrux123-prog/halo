@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -30,6 +31,15 @@ class LaunchSpecs(unittest.TestCase):
         )
         hf.chmod(0o700)
         self.env = {"PATH": f"{scratch.name}:{os.environ['PATH']}", "LC_ALL": "C"}
+
+    def test_launchers_guard_array_expansions_for_bash_3_2(self):
+        # Bash 3.2 with nounset treats an empty array as unset.
+        guarded = re.compile(r'\$\{(\w+)\[@\]\+"\$\{\1\[@\]\}"\}')
+        unguarded = re.compile(r"\$\{\w+\[@\]\}")
+        for script in (LAUNCH, ROOT / "launch" / "baseten_smoke.sh"):
+            with self.subTest(script=script.name):
+                code = guarded.sub("", script.read_text())
+                self.assertEqual(sorted(set(unguarded.findall(code))), [], "Unguarded arrays under Bash 3.2 nounset")
 
     def run_launcher(self, *args, env=None):
         return subprocess.run(

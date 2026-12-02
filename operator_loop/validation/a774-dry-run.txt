@@ -1,12 +1,41 @@
-A774 CPU-only validation against baseline: b6b35e28b11327cf55cb3ca39cf567fbe5c1bf3d
+A774 CPU-only validation: Bash 3.2 array-compatibility follow-up to d5499896e06465dd0edc1fafa2c31fea0c520c36.
+
+Trailing display whitespace trimmed; the suite separately checks the YAML bytes.
 
 $ python3 --version
 Python 3.12.3
 
-$ uv run --offline --no-project --with huggingface_hub==2.5.0 hf --version
-2.5.0
+$ bash --version
+GNU bash, version 5.2.21(1)-release (aarch64-unknown-linux-gnu)
+Copyright (C) 2022 Free Software Foundation, Inc.
+License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>
 
-$ env -u HF_NAMESPACE -u HALO_HF_GROUP -u GEMMA_MODEL -u GEMMA_RUN_BUCKET uv run --offline --no-project --with huggingface_hub==2.5.0 bash operator_loop/launch/hf_jobs_smoke.sh qwen-server
+This is free software; you are free to change and redistribute it.
+There is NO WARRANTY, to the extent permitted by law.
+
+$ uv run --offline --no-project --with huggingface_hub==2.5.0 hf version
+✓ hf version
+  version: 2.5.0
+
+Legacy interpreter built from apple-oss-distributions/bash source commit 51bf3fc6f26e9517c3a2e4bc3d208f9b39b87178 with Linux compatibility for EBADEXEC, xlocale.h and libbsd fmtcheck; not a macOS host run.
+
+$ /tmp/a774-bash32.RJ5Epw/bash-main/bash-3.2/bash --version
+GNU bash, version 3.2.57(3)-release (aarch64-unknown-linux-gnu)
+Copyright (C) 2007 Free Software Foundation, Inc.
+
+Negative control: d5499896 launchers via Bash 3.2.57; both exit 1 before rendering.
+
+$ uv run --offline --no-project --with huggingface_hub==2.5.0 /tmp/a774-bash32.RJ5Epw/bash-main/bash-3.2/bash /tmp/a774-baseline-vj2o1k_f/operator_loop/launch/hf_jobs_smoke.sh qwen-server
+/tmp/a774-baseline-vj2o1k_f/operator_loop/launch/hf_jobs_smoke.sh: line 71: flags[@]: unbound variable
+
+$ uv run --offline --no-project --with huggingface_hub==2.5.0 /tmp/a774-bash32.RJ5Epw/bash-main/bash-3.2/bash /tmp/a774-baseline-vj2o1k_f/operator_loop/launch/hf_jobs_smoke.sh qwen-trainer
+/tmp/a774-baseline-vj2o1k_f/operator_loop/launch/hf_jobs_smoke.sh: line 118: run_args[@]: unbound variable
+
+$ /tmp/a774-bash32.RJ5Epw/bash-main/bash-3.2/bash -n operator_loop/launch/hf_jobs_smoke.sh
+
+$ /tmp/a774-bash32.RJ5Epw/bash-main/bash-3.2/bash -n operator_loop/launch/baseten_smoke.sh
+
+$ uv run --offline --no-project --with huggingface_hub==2.5.0 /tmp/a774-bash32.RJ5Epw/bash-main/bash-3.2/bash operator_loop/launch/hf_jobs_smoke.sh qwen-server
 Job configuration:
   image            public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0
   command          vllm serve Qwen/Qwen3-4B-Instruct-2507 --port 8000 --dtype auto --tensor-parallel-size 1 --max-model-len 4096 --gpu-memory-utilization 0.85 --weight-transfer-config '{"backend":"nccl"}' --return-tokens-as-token-ids --logprobs-mode processed_logprobs --enable-prefix-caching
@@ -20,7 +49,7 @@ Job configuration:
   network_aliases  vllm
 (dry run) Job not submitted.
 
-$ env -u HF_NAMESPACE -u HALO_HF_GROUP -u GEMMA_MODEL -u GEMMA_RUN_BUCKET uv run --offline --no-project --with huggingface_hub==2.5.0 bash operator_loop/launch/hf_jobs_smoke.sh qwen-trainer
+$ uv run --offline --no-project --with huggingface_hub==2.5.0 /tmp/a774-bash32.RJ5Epw/bash-main/bash-3.2/bash operator_loop/launch/hf_jobs_smoke.sh qwen-trainer
 Job configuration:
   image          public.ecr.aws/whitecircle/halo:hopper-1.3.0
   command        bash -c '
@@ -85,7 +114,7 @@ Job configuration:
   network_group  a774-qwen-preview
 (dry run) Job not submitted.
 
-$ env -u HF_NAMESPACE -u HALO_HF_GROUP -u GEMMA_MODEL -u GEMMA_RUN_BUCKET uv run --offline --no-project --with huggingface_hub==2.5.0 bash operator_loop/launch/hf_jobs_smoke.sh gemma-sft
+$ uv run --offline --no-project --with huggingface_hub==2.5.0 /tmp/a774-bash32.RJ5Epw/bash-main/bash-3.2/bash operator_loop/launch/hf_jobs_smoke.sh gemma-sft
 Job configuration:
   image    public.ecr.aws/whitecircle/halo:hopper-1.3.0
   command  bash -c '
@@ -172,7 +201,7 @@ Job configuration:
   labels   name=a774-gemma-sft
 (dry run) Job not submitted.
 
-$ env -u HF_NAMESPACE -u HALO_HF_GROUP -u GEMMA_MODEL -u GEMMA_RUN_BUCKET uv run --offline --no-project --with huggingface_hub==2.5.0 bash operator_loop/launch/hf_jobs_smoke.sh gemma-server
+$ uv run --offline --no-project --with huggingface_hub==2.5.0 /tmp/a774-bash32.RJ5Epw/bash-main/bash-3.2/bash operator_loop/launch/hf_jobs_smoke.sh gemma-server
 Job configuration:
   image            public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0
   command          vllm serve google/gemma-4-26B-A4B-it --port 8000 --dtype auto --tensor-parallel-size 1 --max-model-len 8192 --gpu-memory-utilization 0.85 --weight-transfer-config '{"backend":"nccl"}' --return-tokens-as-token-ids --logprobs-mode processed_logprobs --enable-prefix-caching --moe-backend triton
@@ -186,7 +215,7 @@ Job configuration:
   network_aliases  vllm
 (dry run) Job not submitted.
 
-$ env -u HF_NAMESPACE -u HALO_HF_GROUP -u GEMMA_MODEL -u GEMMA_RUN_BUCKET uv run --offline --no-project --with huggingface_hub==2.5.0 bash operator_loop/launch/hf_jobs_smoke.sh gemma-trainer
+$ uv run --offline --no-project --with huggingface_hub==2.5.0 /tmp/a774-bash32.RJ5Epw/bash-main/bash-3.2/bash operator_loop/launch/hf_jobs_smoke.sh gemma-trainer
 Job configuration:
   image          public.ecr.aws/whitecircle/halo:hopper-1.3.0
   command        bash -c '
@@ -260,17 +289,43 @@ Job configuration:
   network_group  a774-gemma-preview
 (dry run) Job not submitted.
 
-$ uv run --offline --no-project --with ruamel.yaml==0.19.1 --with huggingface_hub==2.5.0 python -m unittest -v operator_loop.test_launch_specs
+Five HF CLI job specs match the previous transcript (ignoring display whitespace).
+
+Legacy interpreter directory prepended to PATH for the test suite.
+
+$ bash --version
+GNU bash, version 3.2.57(3)-release (aarch64-unknown-linux-gnu)
+Copyright (C) 2007 Free Software Foundation, Inc.
+
+$ uv run --offline --no-project --with huggingface_hub==2.5.0 --with ruamel.yaml==0.19.1 python -m unittest -v operator_loop.test_launch_specs
 test_baseten_legacy_path_refuses_without_invoking_a_cli (operator_loop.test_launch_specs.LaunchSpecs.test_baseten_legacy_path_refuses_without_invoking_a_cli) ... ok
 test_gemma_grpo_uses_one_server_and_two_ep2_trainers (operator_loop.test_launch_specs.LaunchSpecs.test_gemma_grpo_uses_one_server_and_two_ep2_trainers) ... ok
 test_hf_cli_resolves_exact_yaml_without_auth (operator_loop.test_launch_specs.LaunchSpecs.test_hf_cli_resolves_exact_yaml_without_auth) ... ok
 test_invalid_or_unapproved_submission_does_not_reach_hf (operator_loop.test_launch_specs.LaunchSpecs.test_invalid_or_unapproved_submission_does_not_reach_hf) ... ok
+test_launchers_guard_array_expansions_for_bash_3_2 (operator_loop.test_launch_specs.LaunchSpecs.test_launchers_guard_array_expansions_for_bash_3_2) ... ok
 test_model_override_refuses_non_hub_ids (operator_loop.test_launch_specs.LaunchSpecs.test_model_override_refuses_non_hub_ids) ... ok
 test_qwen_wiring_smoke_uses_one_server_and_one_trainer (operator_loop.test_launch_specs.LaunchSpecs.test_qwen_wiring_smoke_uses_one_server_and_one_trainer) ... ok
 test_sft_uses_two_trainer_gpus_without_vllm (operator_loop.test_launch_specs.LaunchSpecs.test_sft_uses_two_trainer_gpus_without_vllm) ... ok
 
 ----------------------------------------------------------------------
-Ran 7 tests in 0.514s
+Ran 8 tests in 0.570s
+
+OK
+
+Same suite with the Space default Bash on PATH.
+
+$ uv run --offline --no-project --with huggingface_hub==2.5.0 --with ruamel.yaml==0.19.1 python -m unittest -v operator_loop.test_launch_specs
+test_baseten_legacy_path_refuses_without_invoking_a_cli (operator_loop.test_launch_specs.LaunchSpecs.test_baseten_legacy_path_refuses_without_invoking_a_cli) ... ok
+test_gemma_grpo_uses_one_server_and_two_ep2_trainers (operator_loop.test_launch_specs.LaunchSpecs.test_gemma_grpo_uses_one_server_and_two_ep2_trainers) ... ok
+test_hf_cli_resolves_exact_yaml_without_auth (operator_loop.test_launch_specs.LaunchSpecs.test_hf_cli_resolves_exact_yaml_without_auth) ... ok
+test_invalid_or_unapproved_submission_does_not_reach_hf (operator_loop.test_launch_specs.LaunchSpecs.test_invalid_or_unapproved_submission_does_not_reach_hf) ... ok
+test_launchers_guard_array_expansions_for_bash_3_2 (operator_loop.test_launch_specs.LaunchSpecs.test_launchers_guard_array_expansions_for_bash_3_2) ... ok
+test_model_override_refuses_non_hub_ids (operator_loop.test_launch_specs.LaunchSpecs.test_model_override_refuses_non_hub_ids) ... ok
+test_qwen_wiring_smoke_uses_one_server_and_one_trainer (operator_loop.test_launch_specs.LaunchSpecs.test_qwen_wiring_smoke_uses_one_server_and_one_trainer) ... ok
+test_sft_uses_two_trainer_gpus_without_vllm (operator_loop.test_launch_specs.LaunchSpecs.test_sft_uses_two_trainer_gpus_without_vllm) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.524s
 
 OK
 
