@@ -111,3 +111,9 @@ trainer_output/
 # Local-only signing keys / credentials (never commit)
 keys/
 *.pem
+
+# Local venvs and generated outputs (A769)
+.venv-whitehalo/
+.venv-whitehalo-312/
+verifier_model/data/*.jsonl
+whitehalo_doctor_output.json
