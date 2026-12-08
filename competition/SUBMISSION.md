@@ -6,40 +6,59 @@ update this file in the same commit as the manifest, and state no number here th
 ## Track
 
 - Track: ft-gemma
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
+- Model: google/gemma-4-26B-A4B-it
+- Category (optimization tracks): N/A
+- Reference row (optimization tracks): N/A
+- Best-use tracks: huggingface-jobs
 - Team lead: @percyhendrux123-prog
-- Branch of the public fork that holds the final code: work
+- Branch of the public fork that holds the final code: a987-submission
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Trained a LoRA adapter (r=8, alpha=16, targets: q_proj/k_proj/v_proj/o_proj) on google/gemma-4-26B-A4B-it for 2 epochs (122 steps) on a class-balanced synthetic dataset of 1,257 verifier scenarios (413 allow / 430 block / 414 escalate). The data v3 recipe adds escalate_to_manager tool templates across 7 scenario families while maintaining 3-class balance. Training used Halo SFT on HF Jobs H200x2 (EP2) with LR 1e-4 constant, completion-only loss, packing to 2048.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+- Baseline (base model, same parser): macro F1 0.00, 0/60 full-strict valid
+- Submitted (seed 0, checkpoint-122): macro F1 0.9581, 54/60 full-strict valid
+- Unit: macro_f1 (DECISION-level, unconstrained, fresh60)
+- Repeats: 4 training seeds (each scored once, greedy decoding)
+- Mean ± SD across 4 seeds: macro F1 0.9687 ± 0.0172, escalate recall 0.975 ± 0.029, false-block rate 0.0125 ± 0.025, full-strict valid 42.5 ± 10.3
+- Gate thresholds (pre-registered A947): macro F1 ≥ 0.9009, escalate recall ≥ 0.85, false-block rate ≤ 0.15, full-strict valid ≥ 50/60
+- Seed 0 passes all 4 gates (only 1/4 seeds to do so); seeds 1-3 pass judgment gates (1-3) but fail format gate (4)
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+# Training (requires 2x H200, ~15 min on HF Jobs):
+halo launch sft operator_loop/configs/sft-gemma4-stage-b-v3.yaml -n 1 --report_to=none
+
+# Evaluation (one command, runs on base or LoRA model):
+python verifier_model/eval/score_fresh60.py --model-path google/gemma-4-26B-A4B-it --lora-path Percykeith123/gemma4-stage-b-v3-lora-2 --metrics-output metrics.json
+
+# Score existing rows without a model:
+python verifier_model/eval/score_fresh60.py --rows verifier_model/eval/outputs/fresh60_stage_b2_topup/rows_unconstrained.jsonl
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+GPUs: 2 (H200 for training; eval runs on 1 GPU). Training time ~15 min; eval time ~5 min. Untimed for judge rerun budget.
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+- Halo framework (whitecircle/halo competition branch at db5cca3f2f529557a50dc9c76d116469dfbbdb32)
+- Synthetic data generation (generate_data_v3.py, seed 42, no external model)
+- A947 pre-registered evaluation gates (parser, thresholds)
+- Hugging Face Jobs (partner platform) for training and evaluation compute
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+- Single 60-item eval set (fresh60), not a large held-out test
+- No adversarial / red-team evaluation
+- Format variance: same model outputs score very differently under DECISION-level vs FULL-STRICT parsing (14-point gap)
+- Synthetic data only (no real-world deployment validation)
+- English only, single base model (Gemma-4-26B-A4B-it)
+- No RL stage attempted (GRPO was gated GO but not executed)
+- Exact output format (JSON keys, reason_code vocabulary) not reproducible across seeds; only judgment-level decisions are
 
 ## Acknowledgment
-
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
 
 - Rules read and accepted by: @percyhendrux123-prog, 2026-12-01

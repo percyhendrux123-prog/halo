@@ -47,7 +47,7 @@ def run_eval_harness(gold_path: Path, model_path: str, lora_path: str, output_di
         "--lora-path", lora_path,
         "--output-dir", str(output_dir),
         "--max-new-tokens", str(max_new_tokens),
-        "--hf-repo", "none",  # Disable HF push
+        # Omit --hf-repo to disable HF push (default is None)
     ]
     print(f"Running eval harness: {' '.join(cmd)}")
     result = subprocess.run(cmd, cwd=Path(__file__).parent.parent.parent, capture_output=True, text=True)

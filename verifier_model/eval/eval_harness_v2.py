@@ -23,7 +23,8 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import PeftModel
 
 import sys
-sys.path.insert(0, '/workspace')
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from verifier_model.gen.schemas import VerifierInstance, VerifierLabel, Decision, ReasonCode
 from verifier_model.eval.runner import (
