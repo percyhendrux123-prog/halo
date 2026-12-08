@@ -1,0 +1,14 @@
+DRAFT — not posted. Needs Percy's yes. Posts from Percy's X account. Links fill in after the write-up is live.
+
+---
+
+I fine-tuned Gemma 4 (26B) with Halo to do one job: check an agent's next action and answer allow, block, or escalate.
+
+Base model on 60 held-out cases: 0 usable answers.
+Fine-tuned: macro F1 0.96.
+
+Trained 4 times with different seeds. The judgment held every time (0.95 to 0.98). The exact output format held once. I'm submitting that one, and saying so.
+
+Tests, eval data and the one rerun command are public.
+
+Write-up: <link>
