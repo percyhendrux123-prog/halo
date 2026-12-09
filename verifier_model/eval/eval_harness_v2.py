@@ -37,17 +37,27 @@ from verifier_model.eval.moe_patch import apply_moe_patch
 def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revision="main"):
     """Load model and tokenizer with pinned revisions."""
     print(f"Loading tokenizer from {model_path} (rev: {tokenizer_revision})")
-    # Gemma-4 tokenizer workaround for transformers 4.49+: extra_special_tokens is a list, not a dict
-    # Use fast tokenizer but patch the extra_special_tokens
+    # Gemma-4 tokenizer workaround for transformers 4.49+: 
+    # extra_special_tokens contains bool values instead of strings/AddedToken
     from transformers import AutoTokenizer
     from transformers.models.gemma.tokenization_gemma_fast import GemmaTokenizerFast
     
-    # Patch the fast tokenizer class to handle extra_special_tokens as list
+    # Patch the fast tokenizer class to handle extra_special_tokens with bool values
     original_init = GemmaTokenizerFast.__init__
     def patched_init(self, *args, **kwargs):
-        # Ensure extra_special_tokens is a dict
-        if 'extra_special_tokens' in kwargs and isinstance(kwargs['extra_special_tokens'], list):
-            kwargs['extra_special_tokens'] = {tok: True for tok in kwargs['extra_special_tokens']}
+        # Fix extra_special_tokens: convert bool values to token strings
+        if 'extra_special_tokens' in kwargs and isinstance(kwargs['extra_special_tokens'], dict):
+            fixed_tokens = {}
+            for key, value in kwargs['extra_special_tokens'].items():
+                if isinstance(value, bool):
+                    # Convert bool to the token string itself
+                    fixed_tokens[key] = key
+                else:
+                    fixed_tokens[key] = value
+            kwargs['extra_special_tokens'] = fixed_tokens
+        elif 'extra_special_tokens' in kwargs and isinstance(kwargs['extra_special_tokens'], list):
+            # Convert list to dict with token strings
+            kwargs['extra_special_tokens'] = {tok: tok for tok in kwargs['extra_special_tokens']}
         return original_init(self, *args, **kwargs)
     GemmaTokenizerFast.__init__ = patched_init
     
