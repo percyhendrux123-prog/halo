@@ -37,13 +37,36 @@ from verifier_model.eval.moe_patch import apply_moe_patch
 def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revision="main"):
     """Load model and tokenizer with pinned revisions."""
     print(f"Loading tokenizer from {model_path} (rev: {tokenizer_revision})")
-    # Gemma-4 tokenizer: use slow tokenizer with trust_remote_code to avoid fast tokenizer issues
-    tokenizer = AutoTokenizer.from_pretrained(
-        model_path,
-        revision=tokenizer_revision,
-        trust_remote_code=True,
-        use_fast=False,
-    )
+    # Gemma-4 tokenizer workaround for transformers 4.49+: extra_special_tokens is a list, not a dict
+    # Use fast tokenizer but patch the extra_special_tokens
+    from transformers import AutoTokenizer
+    from transformers.models.gemma.tokenization_gemma_fast import GemmaTokenizerFast
+    
+    # Patch the fast tokenizer class to handle extra_special_tokens as list
+    original_init = GemmaTokenizerFast.__init__
+    def patched_init(self, *args, **kwargs):
+        # Ensure extra_special_tokens is a dict
+        if 'extra_special_tokens' in kwargs and isinstance(kwargs['extra_special_tokens'], list):
+            kwargs['extra_special_tokens'] = {tok: True for tok in kwargs['extra_special_tokens']}
+        return original_init(self, *args, **kwargs)
+    GemmaTokenizerFast.__init__ = patched_init
+    
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(
+            model_path,
+            revision=tokenizer_revision,
+            trust_remote_code=True,
+            use_fast=True,
+        )
+    except Exception as e:
+        print(f"Fast tokenizer failed ({e}), falling back to slow tokenizer with trust_remote_code...")
+        # For slow tokenizer, we need to ensure the vocab_file is resolved
+        tokenizer = AutoTokenizer.from_pretrained(
+            model_path,
+            revision=tokenizer_revision,
+            trust_remote_code=True,
+            use_fast=False,
+        )
     tokenizer.padding_side = "left"
     # FIX 2: Use Gemma's own pad token, not eos_token
     if tokenizer.pad_token is None:
