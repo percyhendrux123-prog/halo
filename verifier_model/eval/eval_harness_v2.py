@@ -207,6 +207,7 @@ def main():
     parser.add_argument("--output-dir", type=str, required=True, help="Output directory for results (under haloopen-work/)")
     parser.add_argument("--hf-repo", type=str, default=None, help="HF dataset repo to push results")
     parser.add_argument("--run-name", type=str, default="eval", help="Name for this run")
+    parser.add_argument("--unconstrained-only", action="store_true", help="Run only unconstrained arm (skip json-instructed)")
     args = parser.parse_args()
 
     # Load gold instances
@@ -255,7 +256,11 @@ def main():
 
     all_rows = []
 
-    for arm_name, prompts in [("unconstrained", prompts_unconstrained), ("json-instructed", prompts_json_instructed)]:
+    arms_to_run = [("unconstrained", prompts_unconstrained)]
+    if not args.unconstrained_only:
+        arms_to_run.append(("json-instructed", prompts_json_instructed))
+
+    for arm_name, prompts in arms_to_run:
         print(f"\n{'='*60}")
         print(f"Running {arm_name} arm...")
         print(f"{'='*60}")

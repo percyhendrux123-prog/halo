@@ -37,7 +37,7 @@ from verifier_model.eval.parsers import (
 )
 
 
-def run_eval_harness(gold_path: Path, model_path: str, lora_path: str, output_dir: Path, max_new_tokens: int = 256):
+def run_eval_harness(gold_path: Path, model_path: str, lora_path: str, output_dir: Path, max_new_tokens: int = 256, unconstrained_only: bool = False):
     """Run eval_harness_v2.py and return the output directory with rows."""
     cmd = [
         sys.executable,
@@ -49,6 +49,8 @@ def run_eval_harness(gold_path: Path, model_path: str, lora_path: str, output_di
         "--max-new-tokens", str(max_new_tokens),
         # Omit --hf-repo to disable HF push (default is None)
     ]
+    if unconstrained_only:
+        cmd.append("--unconstrained-only")
     print(f"Running eval harness: {' '.join(cmd)}")
     result = subprocess.run(cmd, cwd=Path(__file__).parent.parent.parent, capture_output=True, text=True)
     if result.returncode != 0:
@@ -106,6 +108,7 @@ def main():
     parser.add_argument("--max-new-tokens", type=int, default=256, help="Max new tokens for generation")
     parser.add_argument("--rows", type=str, help="Path to existing rows_unconstrained.jsonl to score without running eval")
     parser.add_argument("--metrics-output", type=str, default="metrics.json", help="Path to write metrics.json")
+    parser.add_argument("--unconstrained-only", action="store_true", help="Run only unconstrained arm (skip json-instructed)")
 
     args = parser.parse_args()
 
@@ -130,7 +133,7 @@ def main():
 
     # Run eval harness
     output_dir = Path(args.output_dir)
-    run_eval_harness(gold_path, args.model_path, args.lora_path or "", output_dir, args.max_new_tokens)
+    run_eval_harness(gold_path, args.model_path, args.lora_path or "", output_dir, args.max_new_tokens, args.unconstrained_only)
 
     # Score the unconstrained arm rows
     rows_path = output_dir / "rows_unconstrained.jsonl"
