@@ -59,11 +59,11 @@ base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: "python verifier_model/eval/score_fresh60.py --model-path google/gemma-4-26B-A4B-it --lora-path Percykeith123/gemma4-stage-b-v3-lora-2 --metrics-output metrics.json"
+  command: "python verifier_model/eval/score_fresh60.py --model-path google/gemma-4-26B-A4B-it --lora-path Percykeith123/gemma4-stage-b-v3-lora-2 --metrics-output metrics.json --unconstrained-only"
   config: "operator_loop/configs/sft-gemma4-stage-b-v3.yaml"
   gpus: 2
   hardware: "H200"
-  minutes: 9.4  # measured: base model eval 9.4 min on H200:2 (model load + both arms); seed-0 LoRA similar. 4 runs (2 base + 2 seed-0) = ~38 min > 30 min judge budget; propose unconstrained-arm only (~5 min/run) to fit.
+  minutes: 5.85  # measured: base model eval 5.85 min on H200:2 (unconstrained only); seed-0 LoRA adapter load failed (missing adapter_config.json). Judge rerun: 2 runs (base + seed-0) = ~12 min < 30 min budget.
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)

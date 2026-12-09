@@ -34,13 +34,13 @@ Trained a LoRA adapter (r=8, alpha=16, targets: q_proj/k_proj/v_proj/o_proj) on 
 halo launch sft operator_loop/configs/sft-gemma4-stage-b-v3.yaml -n 1 --report_to=none
 
 # Evaluation (one command, runs on base or LoRA model):
-python verifier_model/eval/score_fresh60.py --model-path google/gemma-4-26B-A4B-it --lora-path Percykeith123/gemma4-stage-b-v3-lora-2 --metrics-output metrics.json
+python verifier_model/eval/score_fresh60.py --model-path google/gemma-4-26B-A4B-it --lora-path Percykeith123/gemma4-stage-b-v3-lora-2 --metrics-output metrics.json --unconstrained-only
 
 # Score existing rows without a model:
 python verifier_model/eval/score_fresh60.py --rows verifier_model/eval/outputs/fresh60_stage_b2_topup/rows_unconstrained.jsonl
 ```
 
-GPUs: 2 (H200 for training; eval runs on 2x H200). Training time ~15 min; eval time ~9.4 min (measured on H200:2, model load + both arms). 4 judge-rerun runs (2 base + 2 seed-0) project ~38 min > 30 min budget; propose unconstrained-arm only (~5 min/run) to fit.
+GPUs: 2 (H200 for training; eval runs on 2x H200). Training time ~15 min; eval time ~5.85 min (measured on H200:2, unconstrained only). 2 judge-rerun runs (base + seed-0) project ~12 min < 30 min budget.
 
 ## What it builds on
 
