@@ -47,6 +47,18 @@ def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revi
     except ImportError:
         pass  # transformers 5.27.0+ has built-in support
     
+    # Patch GemmaTokenizerFast to handle extra_special_tokens as list (transformers 4.49.0 issue)
+    try:
+        from transformers.models.gemma.tokenization_gemma_fast import GemmaTokenizerFast
+        original_set_special = GemmaTokenizerFast._set_model_specific_special_tokens
+        def patched_set_special(self, special_tokens):
+            if isinstance(special_tokens, list):
+                special_tokens = {tok: True for tok in special_tokens}
+            return original_set_special(self, special_tokens)
+        GemmaTokenizerFast._set_model_specific_special_tokens = patched_set_special
+    except ImportError:
+        pass
+    
     # Use AutoTokenizer with trust_remote_code for Gemma-4 support
     try:
         tokenizer = AutoTokenizer.from_pretrained(
@@ -57,6 +69,23 @@ def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revi
         )
     except Exception as e:
         print(f"Fast tokenizer failed ({e}), falling back to slow tokenizer...")
+        # For slow tokenizer, patch the vocab_file issue
+        try:
+            from transformers.models.gemma.tokenization_gemma import GemmaTokenizer
+            original_init = GemmaTokenizer.__init__
+            def patched_init(self, *args, **kwargs):
+                # Ensure vocab_file is a string
+                if 'vocab_file' in kwargs and kwargs['vocab_file'] is None:
+                    # Try to get vocab_file from tokenizer config
+                    from transformers import AutoConfig
+                    config = AutoConfig.from_pretrained(model_path, revision=tokenizer_revision, trust_remote_code=True)
+                    if hasattr(config, 'tokenizer_config') and 'vocab_file' in config.tokenizer_config:
+                        kwargs['vocab_file'] = config.tokenizer_config['vocab_file']
+                return original_init(self, *args, **kwargs)
+            GemmaTokenizer.__init__ = patched_init
+        except ImportError:
+            pass
+        
         tokenizer = AutoTokenizer.from_pretrained(
             model_path,
             revision=tokenizer_revision,
