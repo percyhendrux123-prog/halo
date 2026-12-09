@@ -37,7 +37,17 @@ from verifier_model.eval.moe_patch import apply_moe_patch
 def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revision="main"):
     """Load model and tokenizer with pinned revisions."""
     print(f"Loading tokenizer from {model_path} (rev: {tokenizer_revision})")
-    # Use AutoTokenizer with trust_remote_code for Gemma-4 support in transformers 5.27.0+
+    # Register Gemma4 config/model classes for transformers 4.49.0 compatibility
+    try:
+        from transformers.models.gemma4.configuration_gemma4 import Gemma4Config
+        from transformers.models.gemma4.modeling_gemma4 import Gemma4ForCausalLM
+        from transformers import AutoConfig, AutoModelForCausalLM
+        AutoConfig.register("gemma4", Gemma4Config)
+        AutoModelForCausalLM.register(Gemma4Config, Gemma4ForCausalLM)
+    except ImportError:
+        pass  # transformers 5.27.0+ has built-in support
+    
+    # Use AutoTokenizer with trust_remote_code for Gemma-4 support
     try:
         tokenizer = AutoTokenizer.from_pretrained(
             model_path,
