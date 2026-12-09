@@ -38,13 +38,26 @@ def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revi
     """Load model and tokenizer with pinned revisions."""
     print(f"Loading tokenizer from {model_path} (rev: {tokenizer_revision})")
     # Register Gemma4 config/model classes for transformers 4.49.0 compatibility
+    # Use trust_remote_code to load custom config from hub
     try:
-        from transformers.models.gemma4.configuration_gemma4 import Gemma4Config
-        from transformers.models.gemma4.modeling_gemma4 import Gemma4ForCausalLM
         from transformers import AutoConfig
-        AutoConfig.register("gemma4", Gemma4Config)
-        AutoModelForCausalLM.register(Gemma4Config, Gemma4ForCausalLM)
-    except ImportError:
+        config = AutoConfig.from_pretrained(model_path, revision=model_revision, trust_remote_code=True)
+        if config.model_type == "gemma4":
+            # Register the config class
+            config_class = config.__class__
+            AutoConfig.register("gemma4", config_class)
+            # Register the model class
+            from transformers import AutoModelForCausalLM
+            # The model class should be available via the config's architectures
+            if hasattr(config, 'architectures') and config.architectures:
+                model_class_name = config.architectures[0]
+                # Import the modeling module
+                import importlib
+                modeling_module = importlib.import_module(f"transformers.models.gemma4.modeling_gemma4")
+                model_class = getattr(modeling_module, model_class_name)
+                AutoModelForCausalLM.register(config_class, model_class)
+    except Exception as e:
+        print(f"Could not register gemma4 classes: {e}")
         pass  # transformers 5.27.0+ has built-in support
     
     # Patch GemmaTokenizerFast to handle extra_special_tokens as list or dict with bool values (transformers 4.49.0 issue)
