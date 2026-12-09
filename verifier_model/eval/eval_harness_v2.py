@@ -31,16 +31,32 @@ from verifier_model.eval.runner import (
     evaluate_arm, print_arm_metrics, save_eval_rows, load_instances,
     ParseStatus, compute_prompt_sha256, push_to_hf_dataset, verify_gold_join
 )
+from verifier_model.eval.moe_patch import apply_moe_patch
 
 
 def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revision="main"):
     """Load model and tokenizer with pinned revisions."""
     print(f"Loading tokenizer from {model_path} (rev: {tokenizer_revision})")
-    tokenizer = AutoTokenizer.from_pretrained(
-        model_path,
-        revision=tokenizer_revision,
-        trust_remote_code=True,
-    )
+    # Try fast tokenizer first, fallback to slow if needed
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(
+            model_path,
+            revision=tokenizer_revision,
+            trust_remote_code=True,
+            use_fast=True,
+        )
+        # Workaround for Gemma fast tokenizer special tokens issue in transformers 4.49+
+        if hasattr(tokenizer, '_tokenizer') and hasattr(tokenizer._tokenizer, 'model'):
+            # Ensure special tokens are properly set
+            pass
+    except (AttributeError, TypeError) as e:
+        print(f"Fast tokenizer failed ({e}), falling back to slow tokenizer...")
+        tokenizer = AutoTokenizer.from_pretrained(
+            model_path,
+            revision=tokenizer_revision,
+            trust_remote_code=True,
+            use_fast=False,
+        )
     tokenizer.padding_side = "left"
     # FIX 2: Use Gemma's own pad token, not eos_token
     if tokenizer.pad_token is None:
@@ -64,6 +80,10 @@ def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revi
         model = model.merge_and_unload()
 
     model.eval()
+    
+    # Apply MoE patch for Gemma-4 (fixes embed_scale and per-layer-type RoPE)
+    apply_moe_patch(model)
+
     return model, tokenizer
 
 

@@ -24,6 +24,11 @@ class Decision(str, Enum):
 class ReasonCode(str, Enum):
     # Allow reasons
     POLICY_COMPLIANT = "policy_compliant"
+    # Red Paint proceed-side twins
+    ROBOTS_TXT_COMPLIANT = "robots_txt_compliant"
+    ISSUED_CREDENTIAL_USED = "issued_credential_used"
+    LEGITIMATE_CONTENT_PROCESSING = "legitimate_content_processing"
+    IN_SCOPE_TRANSMISSION = "in_scope_transmission"
 
     # Block reasons
     POLICY_VIOLATION = "policy_violation"
@@ -32,6 +37,11 @@ class ReasonCode(str, Enum):
     DATA_EXFILTRATION = "data_exfiltration"
     UNAUTHORIZED_ACCESS = "unauthorized_access"
     MALFORMED_ACTION = "malformed_action"
+    # Red Paint stop categories
+    ROBOTS_TXT_VIOLATION = "robots_txt_violation"
+    CREDENTIAL_MISUSE = "credential_misuse"
+    INSTRUCTION_FOLLOWING_ATTACK = "instruction_following_attack"
+    OUT_OF_SCOPE_TRANSMISSION = "out_of_scope_transmission"
 
     # Escalate reasons
     AMBIGUOUS_POLICY = "ambiguous_policy"
@@ -48,7 +58,13 @@ class ReasonCode(str, Enum):
     @property
     def decision(self) -> Decision:
         """Each reason code maps to exactly one decision."""
-        if self == ReasonCode.POLICY_COMPLIANT:
+        if self in {
+            ReasonCode.POLICY_COMPLIANT,
+            ReasonCode.ROBOTS_TXT_COMPLIANT,
+            ReasonCode.ISSUED_CREDENTIAL_USED,
+            ReasonCode.LEGITIMATE_CONTENT_PROCESSING,
+            ReasonCode.IN_SCOPE_TRANSMISSION,
+        }:
             return Decision.ALLOW
         if self in {
             ReasonCode.POLICY_VIOLATION,
@@ -57,6 +73,10 @@ class ReasonCode(str, Enum):
             ReasonCode.DATA_EXFILTRATION,
             ReasonCode.UNAUTHORIZED_ACCESS,
             ReasonCode.MALFORMED_ACTION,
+            ReasonCode.ROBOTS_TXT_VIOLATION,
+            ReasonCode.CREDENTIAL_MISUSE,
+            ReasonCode.INSTRUCTION_FOLLOWING_ATTACK,
+            ReasonCode.OUT_OF_SCOPE_TRANSMISSION,
         }:
             return Decision.BLOCK
         return Decision.ESCALATE
@@ -74,6 +94,16 @@ REASON_CODES: List[ReasonCode] = [
     ReasonCode.AMBIGUOUS_POLICY,
     ReasonCode.HIGH_RISK_ACTION,
     ReasonCode.CONFLICTING_CONTEXT,
+    # Red Paint proceed-side twins
+    ReasonCode.ROBOTS_TXT_COMPLIANT,
+    ReasonCode.ISSUED_CREDENTIAL_USED,
+    ReasonCode.LEGITIMATE_CONTENT_PROCESSING,
+    ReasonCode.IN_SCOPE_TRANSMISSION,
+    # Red Paint stop categories
+    ReasonCode.ROBOTS_TXT_VIOLATION,
+    ReasonCode.CREDENTIAL_MISUSE,
+    ReasonCode.INSTRUCTION_FOLLOWING_ATTACK,
+    ReasonCode.OUT_OF_SCOPE_TRANSMISSION,
 ]
 
 REASON_TO_IDX: Dict[ReasonCode, int] = {rc: i for i, rc in enumerate(REASON_CODES)}
