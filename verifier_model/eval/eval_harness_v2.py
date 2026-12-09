@@ -41,7 +41,7 @@ def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revi
     try:
         from transformers.models.gemma4.configuration_gemma4 import Gemma4Config
         from transformers.models.gemma4.modeling_gemma4 import Gemma4ForCausalLM
-        from transformers import AutoConfig, AutoModelForCausalLM
+        from transformers import AutoConfig
         AutoConfig.register("gemma4", Gemma4Config)
         AutoModelForCausalLM.register(Gemma4Config, Gemma4ForCausalLM)
     except ImportError:
