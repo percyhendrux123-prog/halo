@@ -40,7 +40,7 @@ python verifier_model/eval/score_fresh60.py --model-path google/gemma-4-26B-A4B-
 python verifier_model/eval/score_fresh60.py --rows verifier_model/eval/outputs/fresh60_stage_b2_topup/rows_unconstrained.jsonl
 ```
 
-GPUs: 2 (H200 for training; eval runs on 1 GPU). Training time ~15 min; eval time ~5 min. Untimed for judge rerun budget.
+GPUs: 2 (H200 for training; eval runs on 2x H200). Training time ~15 min; eval time ~9.4 min (measured on H200:2, model load + both arms). 4 judge-rerun runs (2 base + 2 seed-0) project ~38 min > 30 min budget; propose unconstrained-arm only (~5 min/run) to fit.
 
 ## What it builds on
 

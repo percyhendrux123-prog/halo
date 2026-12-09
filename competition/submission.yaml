@@ -63,7 +63,7 @@ run:
   config: "operator_loop/configs/sft-gemma4-stage-b-v3.yaml"
   gpus: 2
   hardware: "H200"
-  minutes: null  # untimed: needs a GPU run
+  minutes: 9.4  # measured: base model eval 9.4 min on H200:2 (model load + both arms); seed-0 LoRA similar. 4 runs (2 base + 2 seed-0) = ~38 min > 30 min judge budget; propose unconstrained-arm only (~5 min/run) to fit.
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
