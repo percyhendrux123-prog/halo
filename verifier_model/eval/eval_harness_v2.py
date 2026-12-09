@@ -38,6 +38,29 @@ def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revi
     """Load model and tokenizer with pinned revisions."""
     print(f"Loading tokenizer from {model_path} (rev: {tokenizer_revision})")
     # transformers 5.27.0+ has built-in gemma4 support
+    
+    # Patch transformers MoE integration for torch 2.6.0 compatibility (missing memory_clock_rate)
+    try:
+        from transformers.integrations.moe import _cuda_strategy
+        original_cuda_strategy = _cuda_strategy
+        def patched_cuda_strategy(device):
+            try:
+                return original_cuda_strategy(device)
+            except AttributeError as e:
+                if "memory_clock_rate" in str(e):
+                    # Fallback for torch 2.6.0+: use memory bandwidth from device properties
+                    import torch
+                    props = torch.cuda.get_device_properties(device)
+                    # Estimate bandwidth: memory_clock_rate (MHz) * bus_width (bits) / 8
+                    # For H200: ~3.35 TB/s = 3350 GB/s
+                    # Use a conservative estimate for H200
+                    return (3350 * 1e9, True)  # bandwidth in bytes/s, native_grouped_mm
+                raise
+        import transformers.integrations.moe as moe_module
+        moe_module._cuda_strategy = patched_cuda_strategy
+    except ImportError:
+        pass
+    
     # Use AutoTokenizer with trust_remote_code for Gemma-4 support
     try:
         tokenizer = AutoTokenizer.from_pretrained(
