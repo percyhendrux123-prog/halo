@@ -9,7 +9,7 @@ update this file in the same commit as the manifest, and state no number here th
 - Model: google/gemma-4-26B-A4B-it
 - Category (optimization tracks): N/A
 - Reference row (optimization tracks): N/A
-- Best-use tracks: huggingface-jobs
+- Best-use tracks: modal
 - Team lead: @percyhendrux123-prog
 - Branch of the public fork that holds the final code: a987-submission
 
@@ -22,6 +22,7 @@ Trained a LoRA adapter (r=8, alpha=16, targets: q_proj/k_proj/v_proj/o_proj) on 
 - Baseline (base model, same parser): macro F1 0.00, 0/60 full-strict valid
 - Submitted (seed 0, checkpoint-122): macro F1 0.9581, 54/60 full-strict valid
 - Judge-command rerun (2026-12-08, public HF adapter, Modal H200:2, unconstrained only, 3.3 min): macro F1 0.9581 (exact match), escalate recall 0.95, false-block rate 0.05, 52/60 full-strict valid. All 4 gates pass. The full-strict count moves 52-54 between runs because reason-code text varies run to run; the decision-level score does not.
+- Repeat runs (2026-12-08, same command, public adapter, Modal H200:2): repeated 19 more times with the same result each time (macro F1 0.9581, 52/60 full-strict valid, SD 0); a 20th run failed early on a Hugging Face download rate limit and was not scored. Log: results/a996/RESULTS-A996.md
 - Unit: macro_f1 (DECISION-level, unconstrained, fresh60)
 - Repeats: 4 training seeds (each scored once, greedy decoding)
 - Mean ± SD across 4 seeds: macro F1 0.9687 ± 0.0172, escalate recall 0.975 ± 0.029, false-block rate 0.0125 ± 0.025, full-strict valid 42.5 ± 10.3
@@ -48,7 +49,14 @@ GPUs: 2 (H200 for training; eval runs on 2x H200). Training time ~15 min; eval t
 - Halo framework (whitecircle/halo competition branch at db5cca3f2f529557a50dc9c76d116469dfbbdb32)
 - Synthetic data generation (generate_data_v3.py, seed 42, no external model)
 - A947 pre-registered evaluation gates (parser, thresholds)
-- Hugging Face Jobs (partner platform) for training and evaluation compute
+- Hugging Face Jobs for seed-0 training and earlier evals; Hugging Face Hub hosts the adapter, dataset and writeup
+- Modal (best-use track) for 3 extra training seeds with their evals, the timed judge-command rerun and the repeat runs
+
+## Links
+
+- Writeup: https://huggingface.co/spaces/Percykeith123/halo-verifier-gemma4
+- Adapter: https://huggingface.co/Percykeith123/gemma4-stage-b-v3-lora-2
+- Data: https://huggingface.co/datasets/Percykeith123/halo-verifier-v3
 
 ## Limits
 

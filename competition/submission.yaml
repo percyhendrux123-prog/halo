@@ -28,7 +28,7 @@ track: "ft-gemma"
 # Best-use tracks this project also enters, one per partner platform you used:
 #   modal, baseten, nebius (Token Factory), openrouter, firecrawl, lovable, white-circle
 # They aren't separate projects. Each is judged on its own.
-partner_tracks: ["huggingface-jobs"]
+partner_tracks: ["modal"]
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
 title: "Gemma-4 26B LoRA fine-tune for verifier decisions (allow/block/escalate) with 4-gate A947 eval"
@@ -63,7 +63,7 @@ run:
   config: "operator_loop/configs/sft-gemma4-stage-b-v3.yaml"
   gpus: 2
   hardware: "H200"
-  minutes: 5.85  # measured: base model eval 5.85 min on H200:2 (unconstrained only); seed-0 LoRA adapter load failed (missing adapter_config.json). Judge rerun: 2 runs (base + seed-0) = ~12 min < 30 min budget.
+  minutes: 5.85  # measured on H200:2, unconstrained only: base model 5.85 min, seed-0 adapter 3.0-4.2 min (20 runs).
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -79,7 +79,7 @@ result:
   value: 0.9581
   repeats: 4
   seed: 0
-  conditions: "fresh60 (60 held-out items, 20/20/20), unconstrained arm, A947 DECISION-level parser, greedy, max_new_tokens 256. 4 training seeds: macro F1 mean 0.9687 +/- 0.0172 (min 0.9499). Format gate (>=50/60 full-strict valid) passes on seed 0 only (54, 29, 42, 45); seed-0 rerun of the judged command 2026-12-08: macro F1 0.9581, 52/60 full-strict valid, 4/4 gates. Stage A reference 0.9009."
+  conditions: "fresh60 (60 held-out items, 20/20/20), unconstrained arm, A947 DECISION-level parser, greedy, max_new_tokens 256. 4 training seeds: macro F1 mean 0.9687 +/- 0.0172 (min 0.9499). Format gate (>=50/60 full-strict valid) passes on seed 0 only (54, 29, 42, 45); seed-0 rerun of the judged command 2026-12-08: macro F1 0.9581, 52/60 full-strict valid, 4/4 gates; repeated 19 more times on Modal H200:2 with the same result each time (macro F1 0.9581, 52/60, SD 0). Stage A reference 0.9009."
   points:
     - {label: "seed 0 (submitted)", baseline: 0.0, value: 0.9581}
     - {label: "seed 1", baseline: 0.0, value: 0.9833}
@@ -112,12 +112,12 @@ finetune:
   checkpoint: "Percykeith123/gemma4-stage-b-v3-lora-2"
   recipe: "operator_loop/configs/sft-gemma4-stage-b-v3.yaml"
   command: "halo launch sft operator_loop/configs/sft-gemma4-stage-b-v3.yaml -n 1 --report_to=none"
-  dataset: "TODO-AFTER-PERCY-YES"
+  dataset: "https://huggingface.co/datasets/Percykeith123/halo-verifier-v3"
   dataset_code: "generate_data_v3.py"
   generated_with: []  # Synthetic data only, no model-generated data
-  eval_command: "python verifier_model/eval/score_fresh60.py --model-path google/gemma-4-26B-A4B-it --lora-path Percykeith123/gemma4-stage-b-v3-lora-2 --metrics-output metrics.json"
-  eval_data: "TODO-AFTER-PERCY-YES"
-  post: "TODO-AFTER-PERCY-YES"
+  eval_command: "python verifier_model/eval/score_fresh60.py --model-path google/gemma-4-26B-A4B-it --lora-path Percykeith123/gemma4-stage-b-v3-lora-2 --metrics-output metrics.json --unconstrained-only"
+  eval_data: "https://huggingface.co/datasets/Percykeith123/halo-verifier-v3/blob/main/eval/fresh_test_60.jsonl"
+  post: "https://x.com/OfficialPercyK/status/2130675349172150724"
 
 # ------------------------------------------------------------------------------------------------------------
 # 6. Best-use tracks                                                               (anything in partner_tracks)
@@ -125,8 +125,8 @@ finetune:
 # Every platform you list must also be in the "Platforms used" section of your writeup: what ran where, how
 # much, and why. A platform you don't disclose there can't count toward its partner's track.
 partner:
-  used: "huggingface-jobs: SFT training on H200x2 EP2 (~$15), evaluation on fresh60 (~$2). Total HF Jobs spend within grant."
-  url: ""
+  used: "Modal: 3 extra training seeds of the recipe with their fresh60 evals on H200:2 ($7.46), the timed judge-command rerun (3.3 min, $0.56), and 20 repeat runs of the judged eval on the public adapter. Hugging Face: seed-0 training on HF Jobs H200x2 EP2, and hosting of the adapter, dataset and writeup Space."
+  url: "https://huggingface.co/spaces/Percykeith123/halo-verifier-gemma4"
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -143,7 +143,7 @@ partner:
 #   - Before the cutoff, for the judged submission: publish your writeup (below), post on X for a
 #     post-training track (finetune.post), push your final code to your public fork, and make your HuggingFace
 #     model and datasets public. Push nothing after the cutoff, to GitHub or to HuggingFace.
-final_review: false
+final_review: true
 # TRAJECTORIES. Some tracks judge how you worked with coding agents and models. If you used agents and don't
 # submit your trajectories, you're not in those tracks. A submission without trajectories is still judged.
 # Trajectories are the session logs your agents saved while you worked, from your own harness too. Send only
@@ -155,11 +155,12 @@ final_review: false
 #      for example trajectories.tar.gz.
 trajectories: []
 builds_on: []
-writeup: "TODO-AFTER-PERCY-YES"
-artifacts: []
+writeup: "https://huggingface.co/spaces/Percykeith123/halo-verifier-gemma4"
+artifacts: ["results/a996/RESULTS-A996.md"]
 agents:
-  - {name: "Hermes Agent", model: "nvidia/nemotron-3-ultra-550b-a55b:free"}
-notes: "All eval code, data generation, training config, and fresh60 test set committed to repo. Model checkpoint and datasets to be made public on HF after Percy's approval."
+  - {name: "Hermes Agent (haloopen, model builder)", model: "nvidia/nemotron-3-ultra-550b-a55b:free"}
+  - {name: "Hermes Agent (AXIOM, planning and review)", model: "claude-opus-5-5"}
+notes: "Eval code, data generation code, training config and the fresh60 eval set are in this branch. The full training data (data_v3, including the train_dev_dataset folder the recipe reads) is public on Hugging Face: hf download Percykeith123/halo-verifier-v3 --repo-type dataset --local-dir /run-data/verifier_model/data_v3 puts it at the recipe path. Agent trajectories are not attached."
 limitations: "See writeup: single 60-item eval, no adversarial test, format variance between parsers, synthetic data only."
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
