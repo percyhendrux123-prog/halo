@@ -14,18 +14,18 @@ from pathlib import Path
 # Modal app setup
 app = modal.App("halo-eval-a992")
 
-# Base image with dependencies + local code - transformers 4.49.0 as used in A988 (base model worked)
+# Base image with dependencies + local code - transformers 5.27.0 as used in A988 (supports gemma4)
 base_image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("git", "git-lfs")
     .pip_install(
-        "torch==2.6.0",
-        "transformers==4.49.0",
+        "torch==2.5.0",
+        "transformers==5.27.0",
         "accelerate==1.3.0",
         "peft==0.14.0",
         "datasets==3.5.0",
-        "huggingface_hub==0.28.1",
-        "safetensors==0.5.1",
+        "huggingface_hub==2.4.0",
+        "safetensors>=0.8.0",
         "pydantic==2.10.4",
         "pyyaml==6.0.1",
         "sentencepiece==0.2.0",

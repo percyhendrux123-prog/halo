@@ -37,50 +37,7 @@ from verifier_model.eval.moe_patch import apply_moe_patch
 def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revision="main"):
     """Load model and tokenizer with pinned revisions."""
     print(f"Loading tokenizer from {model_path} (rev: {tokenizer_revision})")
-    # Register Gemma4 config/model classes for transformers 4.49.0 compatibility
-    # Use trust_remote_code to load custom config from hub
-    try:
-        from transformers import AutoConfig
-        config = AutoConfig.from_pretrained(model_path, revision=model_revision, trust_remote_code=True)
-        if config.model_type == "gemma4":
-            # Register the config class
-            config_class = config.__class__
-            AutoConfig.register("gemma4", config_class)
-            # Register the model class
-            from transformers import AutoModelForCausalLM
-            # The model class should be available via the config's architectures
-            if hasattr(config, 'architectures') and config.architectures:
-                model_class_name = config.architectures[0]
-                # Import the modeling module
-                import importlib
-                modeling_module = importlib.import_module(f"transformers.models.gemma4.modeling_gemma4")
-                model_class = getattr(modeling_module, model_class_name)
-                AutoModelForCausalLM.register(config_class, model_class)
-    except Exception as e:
-        print(f"Could not register gemma4 classes: {e}")
-        pass  # transformers 5.27.0+ has built-in support
-    
-    # Patch GemmaTokenizerFast to handle extra_special_tokens as list or dict with bool values (transformers 4.49.0 issue)
-    try:
-        from transformers.models.gemma.tokenization_gemma_fast import GemmaTokenizerFast
-        original_set_special = GemmaTokenizerFast._set_model_specific_special_tokens
-        def patched_set_special(self, special_tokens):
-            if isinstance(special_tokens, list):
-                special_tokens = {tok: tok for tok in special_tokens}
-            elif isinstance(special_tokens, dict):
-                # Convert bool values to token strings
-                fixed = {}
-                for key, value in special_tokens.items():
-                    if isinstance(value, bool):
-                        fixed[key] = key
-                    else:
-                        fixed[key] = value
-                special_tokens = fixed
-            return original_set_special(self, special_tokens)
-        GemmaTokenizerFast._set_model_specific_special_tokens = patched_set_special
-    except ImportError:
-        pass
-    
+    # transformers 5.27.0+ has built-in gemma4 support
     # Use AutoTokenizer with trust_remote_code for Gemma-4 support
     try:
         tokenizer = AutoTokenizer.from_pretrained(
@@ -91,23 +48,6 @@ def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revi
         )
     except Exception as e:
         print(f"Fast tokenizer failed ({e}), falling back to slow tokenizer...")
-        # For slow tokenizer, patch the vocab_file issue
-        try:
-            from transformers.models.gemma.tokenization_gemma import GemmaTokenizer
-            original_init = GemmaTokenizer.__init__
-            def patched_init(self, *args, **kwargs):
-                # Ensure vocab_file is a string
-                if 'vocab_file' in kwargs and kwargs['vocab_file'] is None:
-                    # Try to get vocab_file from tokenizer config
-                    from transformers import AutoConfig
-                    config = AutoConfig.from_pretrained(model_path, revision=tokenizer_revision, trust_remote_code=True)
-                    if hasattr(config, 'tokenizer_config') and 'vocab_file' in config.tokenizer_config:
-                        kwargs['vocab_file'] = config.tokenizer_config['vocab_file']
-                return original_init(self, *args, **kwargs)
-            GemmaTokenizer.__init__ = patched_init
-        except ImportError:
-            pass
-        
         tokenizer = AutoTokenizer.from_pretrained(
             model_path,
             revision=tokenizer_revision,
