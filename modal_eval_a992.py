@@ -194,3 +194,14 @@ def main():
         "base_metrics": base_metrics,
         "seed0_metrics": seed0_metrics,
     }
+
+
+@app.local_entrypoint()
+def seed0():
+    """A992b: seed-0 adapter only (unconstrained), prints metrics and wall time."""
+    import json
+    t, metrics, ok, out, err = run_seed0_adapter_eval.remote()
+    print(f"SEED0 {'SUCCESS' if ok else 'FAILED'} wall={t/60:.2f} min")
+    print("METRICS", json.dumps(metrics, indent=1) if metrics else None)
+    if not ok:
+        print("STDERR_TAIL", (err or "")[-3000:])
