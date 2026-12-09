@@ -95,6 +95,15 @@ def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revi
 
     if lora_path:
         print(f"Loading LoRA adapter from {lora_path}")
+        # A992b root cause: PeftModel.from_pretrained with a Hub id lets peft call
+        # hf_hub_download(use_auth_token=...), which huggingface_hub 2.x removed. peft
+        # swallows that TypeError and reports "Can't find adapter_config.json". Resolve
+        # a Hub id to a local snapshot first so peft only ever reads local files.
+        import os
+        if not os.path.isdir(lora_path):
+            from huggingface_hub import snapshot_download
+            lora_path = snapshot_download(lora_path)
+            print(f"LoRA snapshot at {lora_path}")
         model = PeftModel.from_pretrained(model, lora_path)
         model = model.merge_and_unload()
 

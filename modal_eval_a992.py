@@ -22,7 +22,7 @@ base_image = (
         "torch==2.6.0",
         "transformers==5.27.0",
         "accelerate==1.3.0",
-        "peft==0.15.0",
+        "peft==0.22.0",
         "datasets==3.5.0",
         "huggingface_hub==2.4.0",
         "safetensors>=0.8.0",
