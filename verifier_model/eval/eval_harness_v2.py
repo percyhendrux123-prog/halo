@@ -47,13 +47,22 @@ def load_model(model_path, lora_path=None, tokenizer_revision="main", model_revi
     except ImportError:
         pass  # transformers 5.27.0+ has built-in support
     
-    # Patch GemmaTokenizerFast to handle extra_special_tokens as list (transformers 4.49.0 issue)
+    # Patch GemmaTokenizerFast to handle extra_special_tokens as list or dict with bool values (transformers 4.49.0 issue)
     try:
         from transformers.models.gemma.tokenization_gemma_fast import GemmaTokenizerFast
         original_set_special = GemmaTokenizerFast._set_model_specific_special_tokens
         def patched_set_special(self, special_tokens):
             if isinstance(special_tokens, list):
-                special_tokens = {tok: True for tok in special_tokens}
+                special_tokens = {tok: tok for tok in special_tokens}
+            elif isinstance(special_tokens, dict):
+                # Convert bool values to token strings
+                fixed = {}
+                for key, value in special_tokens.items():
+                    if isinstance(value, bool):
+                        fixed[key] = key
+                    else:
+                        fixed[key] = value
+                special_tokens = fixed
             return original_set_special(self, special_tokens)
         GemmaTokenizerFast._set_model_specific_special_tokens = patched_set_special
     except ImportError:
