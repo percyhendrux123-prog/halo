@@ -79,7 +79,7 @@ result:
   value: 0.9581
   repeats: 4
   seed: 0
-  conditions: "fresh60 (60 held-out items, 20/20/20), unconstrained arm, A947 DECISION-level parser, greedy, max_new_tokens 256. 4 training seeds: macro F1 mean 0.9687 +/- 0.0172 (min 0.9499). Format gate (>=50/60 full-strict valid) passes on seed 0 only (54, 29, 42, 45). Stage A reference 0.9009."
+  conditions: "fresh60 (60 held-out items, 20/20/20), unconstrained arm, A947 DECISION-level parser, greedy, max_new_tokens 256. 4 training seeds: macro F1 mean 0.9687 +/- 0.0172 (min 0.9499). Format gate (>=50/60 full-strict valid) passes on seed 0 only (54, 29, 42, 45); seed-0 rerun of the judged command 2026-12-08: macro F1 0.9581, 52/60 full-strict valid, 4/4 gates. Stage A reference 0.9009."
   points:
     - {label: "seed 0 (submitted)", baseline: 0.0, value: 0.9581}
     - {label: "seed 1", baseline: 0.0, value: 0.9833}

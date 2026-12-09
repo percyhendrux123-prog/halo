@@ -21,6 +21,7 @@ Trained a LoRA adapter (r=8, alpha=16, targets: q_proj/k_proj/v_proj/o_proj) on 
 
 - Baseline (base model, same parser): macro F1 0.00, 0/60 full-strict valid
 - Submitted (seed 0, checkpoint-122): macro F1 0.9581, 54/60 full-strict valid
+- Judge-command rerun (2026-12-08, public HF adapter, Modal H200:2, unconstrained only, 3.3 min): macro F1 0.9581 (exact match), escalate recall 0.95, false-block rate 0.05, 52/60 full-strict valid. All 4 gates pass. The full-strict count moves 52-54 between runs because reason-code text varies run to run; the decision-level score does not.
 - Unit: macro_f1 (DECISION-level, unconstrained, fresh60)
 - Repeats: 4 training seeds (each scored once, greedy decoding)
 - Mean ± SD across 4 seeds: macro F1 0.9687 ± 0.0172, escalate recall 0.975 ± 0.029, false-block rate 0.0125 ± 0.025, full-strict valid 42.5 ± 10.3
