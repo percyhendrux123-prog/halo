@@ -52,6 +52,10 @@ GPUs: 2 (H200 for training; eval runs on 2x H200). Training time ~15 min; eval t
 - Hugging Face Jobs for seed-0 training and earlier evals; Hugging Face Hub hosts the adapter, dataset and writeup
 - Modal (best-use track) for 3 extra training seeds with their evals, the timed judge-command rerun and the repeat runs
 
+## Agent trajectories
+
+The entry was built by Hermes Agent workers, one per kanban card (A762 to A1010, Dec 1-9): an open-model builder (nvidia/nemotron-3-ultra-550b-a55b) did the data, training and evals; gpt-6.2-sol workers wrote launch configs and ran an adversarial review; claude-opus-5-5 planned and checked. `trajectories.tar.gz` (repo root) holds those 61 sessions, one JSONL file each, with MANIFEST.md listing card, date, model and what each did. Sessions mixed with unrelated work were left out whole. Secrets were removed with trufflehog and gitleaks plus a regex pass; private names and contact details are redacted as `[REDACTED:<TYPE>]`.
+
 ## Links
 
 - Writeup: https://huggingface.co/spaces/Percykeith123/halo-verifier-gemma4
